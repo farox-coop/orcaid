@@ -63,7 +63,7 @@ function nms(dets: Detection[], iouThreshold: number): Detection[] {
  */
 export async function detectOrcaParts(
   img: HTMLImageElement,
-  { scoreThreshold = 0.25, iouThreshold = 0.45 } = {},
+  { scoreThreshold = 0.8, iouThreshold = 0.45 } = {},
 ): Promise<Detection[]> {
   const session = await loadModel(MODEL_URL);
   const { tensor, scale, padX, padY } = letterbox(img, INPUT_SIZE);
@@ -97,13 +97,24 @@ export async function detectOrcaParts(
     const h = data[3 * anchors + a];
 
     // Undo letterbox: subtract padding, divide by scale → original pixels.
-    const x = (cx - w / 2 - padX) / scale;
-    const y = (cy - h / 2 - padY) / scale;
+    const x0 = (cx - w / 2 - padX) / scale;
+    const y0 = (cy - h / 2 - padY) / scale;
+    const x1 = (cx + w / 2 - padX) / scale;
+    const y1 = (cy + h / 2 - padY) / scale;
+
+    // Clamp the box to the image so a spill-over or off-image prediction can't
+    // become a zero/negative-area crop later. Drop it if nothing is left.
+    const clampedX = Math.max(0, Math.min(x0, img.naturalWidth));
+    const clampedY = Math.max(0, Math.min(y0, img.naturalHeight));
+    const clampedW = Math.min(x1, img.naturalWidth) - clampedX;
+    const clampedH = Math.min(y1, img.naturalHeight) - clampedY;
+    if (clampedW < 1 || clampedH < 1) continue;
+
     candidates.push({
-      x,
-      y,
-      w: w / scale,
-      h: h / scale,
+      x: clampedX,
+      y: clampedY,
+      w: clampedW,
+      h: clampedH,
       classId: bestClass,
       score: bestScore,
     });

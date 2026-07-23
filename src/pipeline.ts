@@ -13,9 +13,10 @@ import type { EmbeddedDetection } from "./types.ts";
 export async function runPipeline(
   img: HTMLImageElement,
   onProgress?: (msg: string) => void,
+  scoreThreshold?: number,
 ): Promise<EmbeddedDetection[]> {
   onProgress?.("Detectando partes de la orca (YOLOv8)…");
-  const detections = await detectOrcaParts(img);
+  const detections = await detectOrcaParts(img, { scoreThreshold });
 
   const results: EmbeddedDetection[] = [];
   for (let i = 0; i < detections.length; i++) {

@@ -22,6 +22,10 @@
           <span>Elegir una imagen…</span>
         </label>
         <button id="run" disabled>Ejecutar pipeline</button>
+        <label class="threshold">
+          Confianza mínima: <span id="thresholdValue">80%</span>
+          <input type="range" id="threshold" min="0" max="100" step="5" value="80" />
+        </label>
         <span id="status" class="status"></span>
       </section>
 

@@ -12,6 +12,8 @@ const runButton = document.querySelector<HTMLButtonElement>("#run")!;
 const statusEl = document.querySelector<HTMLSpanElement>("#status")!;
 const canvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
 const resultsEl = document.querySelector<HTMLDivElement>("#results")!;
+const thresholdInput = document.querySelector<HTMLInputElement>("#threshold")!;
+const thresholdValue = document.querySelector<HTMLSpanElement>("#thresholdValue")!;
 
 let currentImage: HTMLImageElement | null = null;
 
@@ -128,11 +130,12 @@ fileInput.addEventListener("change", async () => {
   setStatus("Imagen cargada. Haz clic en «Ejecutar pipeline».");
 });
 
-runButton.addEventListener("click", async () => {
+async function runPipelineNow() {
   if (!currentImage) return;
   runButton.disabled = true;
   try {
-    const dets = await runPipeline(currentImage, setStatus);
+    const scoreThreshold = Number(thresholdInput.value) / 100;
+    const dets = await runPipeline(currentImage, setStatus, scoreThreshold);
     renderImage(currentImage, dets);
     renderResults(dets);
   } catch (err) {
@@ -141,4 +144,14 @@ runButton.addEventListener("click", async () => {
   } finally {
     runButton.disabled = false;
   }
+}
+
+runButton.addEventListener("click", runPipelineNow);
+
+// Live-update the label as the slider moves; re-run only on release.
+thresholdInput.addEventListener("input", () => {
+  thresholdValue.textContent = `${thresholdInput.value}%`;
+});
+thresholdInput.addEventListener("change", () => {
+  if (currentImage) runPipelineNow();
 });

@@ -76,6 +76,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.threshold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.threshold input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.threshold #thresholdValue {
+  color: var(--accent);
+  font-weight: 600;
+  min-width: 2.5em;
+  display: inline-block;
+}
+
 .status {
   color: var(--muted);
   font-size: 0.9rem;

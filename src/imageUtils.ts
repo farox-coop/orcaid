@@ -49,8 +49,10 @@ export function cropRegion(
   // Clamp to image bounds so a box that spills over the edge still works.
   const cx = Math.max(0, Math.round(x));
   const cy = Math.max(0, Math.round(y));
-  const cw = Math.min(img.naturalWidth - cx, Math.round(w));
-  const ch = Math.min(img.naturalHeight - cy, Math.round(h));
+  // Never let the crop collapse to 0 (or negative) — drawImage rejects a
+  // 0-sized canvas. Keep at least 1px inside the image bounds.
+  const cw = Math.max(1, Math.min(img.naturalWidth - cx, Math.round(w)));
+  const ch = Math.max(1, Math.min(img.naturalHeight - cy, Math.round(h)));
   return drawToCanvas(img, cw, ch, cx, cy, cw, ch);
 }
 

@@ -15,7 +15,7 @@ MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def export_yolo():
-    model = YOLO("runs/yolov8s-orca/weights/best.pt")
+    model = YOLO("runs/detect/runs/yolov8s-orca/weights/best.pt")
     # opset 12 + simplify keeps it onnxruntime-web friendly.
     path = model.export(format="onnx", imgsz=640, opset=12, simplify=True)
     dst = MODELS_DIR / "yolov8s-orca.onnx"

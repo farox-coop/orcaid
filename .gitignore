@@ -5,3 +5,6 @@ orca.db
 orca.db-wal
 orca.db-shm
 .DS_Store
+datasets/*
+training/runs/*
+training/yolov8s.pt
