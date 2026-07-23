@@ -1,0 +1,6 @@
+ultralytics>=8.2.0      # YOLOv8 training + ONNX export
+timm>=1.0.0             # EfficientNet-B0 backbone
+torch>=2.2.0
+torchvision>=0.17.0
+onnx>=1.16.0
+onnxruntime>=1.18.0     # to sanity-check exported models

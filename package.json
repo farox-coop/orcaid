@@ -1,0 +1,28 @@
+{
+  "name": "orcaid",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Upload an image, detect orca parts with YOLOv8 and embed them with EfficientNet-B0, all in the browser.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "server": "tsx server/server.ts",
+    "seed": "tsx server/seed.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.21.0",
+    "onnxruntime-web": "^1.19.2",
+    "sqlite-vec": "^0.1.6"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.7.4",
+    "tsx": "^4.19.1",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.8"
+  }
+}

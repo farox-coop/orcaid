@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrcaID — Pipeline de identificación de orcas</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>🐋 OrcaID</h1>
+        <p class="sub">
+          YOLOv8 detecta partes de la orca → recorte → EfficientNet-B0 genera un
+          embedding de identificación. Todo se ejecuta en tu navegador.
+        </p>
+      </header>
+
+      <section class="controls">
+        <label class="upload">
+          <input type="file" id="file" accept="image/*" />
+          <span>Elegir una imagen…</span>
+        </label>
+        <button id="run" disabled>Ejecutar pipeline</button>
+        <span id="status" class="status"></span>
+      </section>
+
+      <section class="stage">
+        <h2>1–3. Detección y recortes</h2>
+        <canvas id="canvas"></canvas>
+      </section>
+
+      <section class="stage">
+        <h2>4. Embeddings (vectores)</h2>
+        <div id="results" class="results"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
