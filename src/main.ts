@@ -5,7 +5,7 @@ import type { EmbeddedDetection } from "./types.ts";
 
 // Ajusta esto para que coincida con las clases con las que se entrenó tu modelo
 // YOLOv8-small (mismo orden que en training/data.yaml).
-const CLASS_LABELS = ["aleta-dorsal", "mancha-de-silla", "mancha-ocular", "aleta-caudal"];
+const CLASS_LABELS = ["aleta-dorsal", "mancha-de-silla", "mancha-ocular"];
 
 const fileInput = document.querySelector<HTMLInputElement>("#file")!;
 const runButton = document.querySelector<HTMLButtonElement>("#run")!;

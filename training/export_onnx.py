@@ -5,6 +5,7 @@ Run:  python export_onnx.py
 Copies the results into ../public/models/.
 """
 import shutil
+import sys
 from pathlib import Path
 import torch
 import timm
@@ -14,8 +15,34 @@ MODELS_DIR = Path("../public/models")
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def latest_best_pt() -> Path:
+    """Newest best.pt under runs/ (by mtime), or the path given as argv[1].
+
+    Ultralytics auto-increments run names (yolov8s-orca, yolov8s-orca-2, …),
+    so hardcoding one path silently exports a stale model. Always grab the
+    most recent unless a checkpoint is passed explicitly.
+    """
+    if len(sys.argv) > 1:
+        return Path(sys.argv[1])
+    candidates = sorted(
+        Path("runs").rglob("best.pt"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
+    if not candidates:
+        raise FileNotFoundError("No runs/**/best.pt found — train first.")
+    return candidates[0]
+
+
 def export_yolo():
-    model = YOLO("runs/detect/runs/yolov8s-orca/weights/best.pt")
+    weights = latest_best_pt()
+    print(f"Exporting YOLO from: {weights}")
+    model = YOLO(str(weights))
+
+    # Sanity check: these class names must match CLASS_LABELS in src/main.ts
+    # (same count and order). A mismatch here is what ships invalid crops.
+    names = list(model.names.values())
+    print(f"  classes ({len(names)}): {names}")
+    print(f"  -> ONNX detect head will be [1, {4 + len(names)}, 8400]")
+
     # opset 12 + simplify keeps it onnxruntime-web friendly.
     path = model.export(format="onnx", imgsz=640, opset=12, simplify=True)
     dst = MODELS_DIR / "yolov8s-orca.onnx"

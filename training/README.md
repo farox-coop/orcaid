@@ -22,12 +22,15 @@ You need to draw boxes around orca parts in each photo. Use **Roboflow** — it'
 1. Create a free account at roboflow.com
 2. Create a new project → **Object Detection**
 3. Upload all your orca photos
-4. Draw boxes and assign one of these 4 classes to each:
+4. Draw boxes and assign one of these 3 classes to each (same order as
+   `data.yaml` and `CLASS_LABELS` in `src/main.ts`):
    - `aleta-dorsal` (dorsal fin — the tall fin on the back)
    - `mancha-de-silla` (saddle patch — grey area behind the dorsal fin)
    - `mancha-ocular` (eye patch — white oval near the eye)
-   - `aleta-caudal` (fluke — the tail)
-5. Export → **YOLOv8 format** → download the zip
+5. **Preprocessing → resize: use "Fit (white edges) / letterbox", not
+   "Stretch to".** The app resizes with letterbox at inference
+   (`src/yolo.ts`), so training must match — see note below.
+6. Export → **YOLOv8 format** → download the zip
 
 > You don't need to label every part in every photo. Label what's clearly visible. ~200–300 boxes total is enough to start.
 
@@ -62,6 +65,25 @@ Takes ~30 min on a GPU, a few hours on CPU. When done, best weights are at:
 ```
 training/runs/yolov8s-orca/weights/best.pt
 ```
+
+#### Using a different dataset per training run
+
+`train_yolo.py` uses `training/data.yaml` by default, but you can pass any
+other dataset descriptor as an argument. Each dataset keeps its own `data.yaml`
+(YAML has no `include`/`import`, so there's no cross-file sharing — copy the
+`names:` block into each one).
+
+```bash
+python train_yolo.py                        # default: training/data.yaml
+python train_yolo.py ../datasets/orca/data.yaml   # a specific dataset's yaml
+```
+
+The run is named after the yaml's parent folder, so results don't clobber each
+other — e.g. `../datasets/orca/data.yaml` → `training/runs/yolov8s-orca/`.
+
+> Ultralytics resolves a yaml's `path:` relative to its own location (or your
+> `datasets_dir` setting), not relative to `training/`. If you keep the yaml
+> inside the dataset folder, set `path: .` in it.
 
 ---
 
