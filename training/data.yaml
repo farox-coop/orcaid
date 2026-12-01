@@ -1,18 +1,17 @@
 # YOLOv8 dataset descriptor.
-# Folder layout expected (YOLO format):
+# Folder layout exported by the supplied Roboflow dataset:
 #   datasets/orca/
-#     images/train/*.jpg   images/val/*.jpg
-#     labels/train/*.txt   labels/val/*.txt
+#     train/images/*.jpg   valid/images/*.jpg
+#     train/labels/*.txt   valid/labels/*.txt
 # Each label .txt has one line per box:  <class_id> <cx> <cy> <w> <h>
 # all normalized to [0,1], cx/cy = box center.
 
 path: ../datasets/orca
-train: images/train
-val: images/val
+train: train/images
+val: valid/images
 
 # DEBE coincidir con CLASS_LABELS en src/main.ts (mismo orden).
 names:
   0: aleta-dorsal
   1: mancha-de-silla
   2: mancha-ocular
-  3: aleta-caudal
