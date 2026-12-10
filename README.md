@@ -84,3 +84,9 @@ enough). The vectors are L2-normalized, so the vec0 table uses
   trained on.
 - onnxruntime-web's wasm binaries are loaded from a CDN (`src/onnx.ts`); switch
   `ort.env.wasm.wasmPaths` to a local copy for fully offline use.
+
+## Working with Codex
+
+Repository-wide Codex instructions are in [`AGENTS.md`](AGENTS.md). For
+non-trivial changes, plans are recommended by default; see
+[`docs/plans/README.md`](docs/plans/README.md) and its plan template.
