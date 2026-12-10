@@ -26,4 +26,4 @@ Codex may set the first three statuses. Only a person may mark a plan `Reviewed`
 | Plan | Status | Scope |
 | --- | --- | --- |
 | [0001 — Repository-wide Codex harness](0001-repository-wide-codex-harness.md) | Implemented — pending human review | Add root instructions and a lightweight plan workflow for the app, data, and model-training code. |
-
+| [0002 — Readable model generation workflows](0002-readable-model-generation-workflows.md) | Implemented — pending human review | Clarify app setup, detector and embedder training, ONNX export, and local demo workflows in documentation. |
