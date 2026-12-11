@@ -5,7 +5,7 @@
 
 ## Problem
 
-The repository has useful app, training, and data-readiness documentation but no repository-wide Codex instructions or repeatable plan workflow. Local datasets, a SQLite catalogue, model checkpoints, and ONNX files also need explicit protection.
+The repository has useful app and training documentation but no repository-wide Codex instructions or repeatable plan workflow. Local datasets, a SQLite catalogue, model checkpoints, and ONNX files also need explicit protection.
 
 ## Intended result
 
@@ -16,7 +16,7 @@ Give Codex one set of instructions for the whole app and training repository, re
 - [x] Root instructions direct Codex to relevant project documents and model contracts.
 - [x] Plans are the default for non-trivial work, optional for small edits, and never an approval gate.
 - [x] Local datasets, the catalogue database, training results, and ONNX files are protected from unrequested overwrites or publication.
-- [x] App privacy behavior and the Happywhale fixture's licensing warning are included.
+- [x] App privacy behavior and safeguards for local data and generated artifacts are included.
 - [x] The root README links to the repository-wide instructions and plan workflow.
 - [x] The earlier training-only harness is removed to avoid conflicting instructions.
 
@@ -35,11 +35,11 @@ Give Codex one set of instructions for the whole app and training repository, re
 
 ## Privacy, data, and artifact effects
 
-No dataset, database, checkpoint, training run, model, or build output is changed. Existing `docs/readiness-web-identificacion-orcas.md`, local datasets, and model files remain in place. The new instructions describe how to protect them in future work.
+No dataset, database, checkpoint, training run, model, or build output is changed. Local datasets and model files remain in place. The new instructions describe how to protect them in future work.
 
 ## Validation
 
-Reviewed the root README, readiness notes, package scripts, model contract documentation, application code, and training scripts. `git diff --check -- README.md training/README.md` passed. No tests, training, downloads, database seeding, crop generation, or model exports were run.
+Reviewed the root README, package scripts, model contract documentation, application code, and training scripts. `git diff --check -- README.md training/README.md` passed. No tests, training, downloads, database seeding, crop generation, or model exports were run.
 
 ## Implementation record
 

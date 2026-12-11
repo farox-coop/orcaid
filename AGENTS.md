@@ -4,7 +4,7 @@ These instructions apply to the whole repository.
 
 ## Before changing files
 
-1. Read the root `README.md` and the documentation relevant to the task. For product direction and data readiness, consult `docs/readiness-web-identificacion-orcas.md`; for model training, read `training/README.md` and `training/data.yaml`.
+1. Read the root `README.md` and the documentation relevant to the task. For model training, read `training/README.md` and `training/data.yaml`.
 2. Check `docs/plans/README.md` and any applicable plan before non-trivial work.
 3. Follow existing boundaries and contracts. In particular, detector class names and order must match `training/data.yaml` and `src/main.ts`; ONNX input/output shapes are documented in `public/models/README.md`. Inspect the producer and consumer when changing a model or API contract.
 
@@ -21,12 +21,11 @@ These instructions apply to the whole repository.
 - Preserve the documented privacy behavior: uploaded whale photos are processed in the browser and are not sent to the catalogue API or third-party services. Ask before adding image upload, remote inference, analytics, or another data-sharing path.
 - Treat datasets, labels, local databases, checkpoints, training runs, model files, and other generated outputs as user data. Do not delete or overwrite them unless the user explicitly authorizes that exact operation. If an operation may overwrite an existing artifact and the request does not make that clear, ask first.
 - The repository's `.gitignore` excludes local datasets, SQLite files, ONNX files, and some training outputs. Do not add these files to Git or change ignore rules to expose them without the user's explicit request.
-- `docs/readiness-web-identificacion-orcas.md` says the local Happywhale smoke photos have no declared license and must not be published or redistributed. Confirm rights before using that set for training, a public demo, upload, or redistribution. Run `scripts/download-happywhale-orca-smoke.mjs` only when the user asks to download or regenerate the local fixture.
 - Inspect side effects before running a script. `npm run seed` writes to the local SQLite catalogue; model training, crop generation, and ONNX export write files. Preserve existing database and model artifacts.
 
 Important data and artifact paths include:
 
-- `datasets/` — local datasets and downloaded smoke photos; ignored by Git.
+- `datasets/` — local training and evaluation datasets; ignored by Git.
 - `orca.db` and its SQLite companion files — local catalogue state; ignored by Git.
 - `training/runs/`, `training/efficientnet-b0-embed.pt`, and training checkpoints.
 - `public/models/*.onnx` — runtime models; ignored by Git.

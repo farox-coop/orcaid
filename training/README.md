@@ -99,9 +99,8 @@ it already exists. During inference it outputs a 1280-dimensional pooled
 feature vector. It drops incomplete batches at its batch size of 32, so the
 crop set needs at least 32 images. This workflow needs identity labels; the
 detector dataset in `datasets/orca/` has part boxes but no individual IDs.
-Training does not measure generalization; see the
-[`../docs/readiness-web-identificacion-orcas.md`](../docs/readiness-web-identificacion-orcas.md)
-evaluation notes.
+Training does not measure generalization; evaluate it with a separate,
+representative holdout set.
 
 ## Export the models
 
@@ -125,7 +124,7 @@ The embedder checkpoint path is fixed at
 `public/models/efficientnet-b0-embed.onnx`. The detector's class names and
 order must match `data.yaml` and `CLASS_LABELS` in `src/main.ts`.
 
-## Local demos and smoke data
+## Local demos
 
 These workflows are separate from training and do not measure model quality.
 
@@ -159,20 +158,3 @@ crops per ID, into `orca.db`. The server uses that same database by default.
 This changes the local catalogue; set `DB_PATH` to a separate file for an
 isolated demo. These vectors are synthetic and do not represent real orcas or
 model output.
-
-### Optional Happywhale retrieval fixture
-
-From the repository root, this command downloads 20 photos and writes a
-manifest under `datasets/happywhale-orca-smoke/`:
-
-```bash
-node scripts/download-happywhale-orca-smoke.mjs
-```
-
-The downloader prepares local files only; the app does not automatically
-ingest the manifest or create a gallery from them. The photos come from the
-source training split and are not a benchmark or training recommendation. The
-source declares no license: do not publish or redistribute these photos, or
-use them for training or a public demo, until the rights are confirmed.
-See [`../docs/readiness-web-identificacion-orcas.md`](../docs/readiness-web-identificacion-orcas.md)
-for the data-readiness context.

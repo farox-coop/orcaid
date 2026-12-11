@@ -25,7 +25,6 @@ the [training guide](training/README.md) for preparing and exporting them.
 
 - [Train the detector, train the embedder, or export both models](training/README.md).
 - [Review model inputs, outputs, and export commands](public/models/README.md).
-- [Read the data readiness and Happywhale rights notes](docs/readiness-web-identificacion-orcas.md).
 
 ## Try local demos
 
@@ -66,19 +65,3 @@ separate from an existing catalogue, set the same `DB_PATH` for both commands:
 DB_PATH=/tmp/orcaid-demo.db npm run seed -- --demo
 DB_PATH=/tmp/orcaid-demo.db npm run server
 ```
-
-### Optional Happywhale smoke fixture
-
-From the repository root:
-
-```bash
-node scripts/download-happywhale-orca-smoke.mjs
-```
-
-This downloads 20 photos and a manifest into
-`datasets/happywhale-orca-smoke/`. It only prepares local files; the web app
-does not automatically ingest the manifest or build a gallery from them. The
-fixture comes from the source training split and is not model-training data or
-a statistical evaluation set. The source declares no license. Do not publish
-or redistribute these photos, or use them in training or a public demo, until
-the rights have been confirmed.

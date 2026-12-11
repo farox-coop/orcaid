@@ -5,7 +5,7 @@
 
 ## Problem
 
-The root README gives a short app setup but does not explain how to create or try the models. `training/README.md` combines detector and embedder work into one long sequence. `public/models/README.md` has standalone export snippets that do not match the repository's current export script. The existing dummy-model, catalogue-demo, and optional Happywhale fixture commands are not presented together, and their purposes and write locations need clearer explanations.
+The root README gives a short app setup but does not explain how to create or try the models. `training/README.md` combines detector and embedder work into one long sequence. `public/models/README.md` has standalone export snippets that do not match the repository's current export script. The existing dummy-model and catalogue-demo commands are not presented together, and their purposes and write locations need clearer explanations.
 
 ## Intended result
 
@@ -16,9 +16,9 @@ Make the existing workflows easy to scan by user goal: run the app, train the de
 - [x] The root README becomes a concise entry point that links to app setup, model workflows, and the model artifact reference; it accurately explains that photos are processed in-browser while the optional local catalogue API receives embeddings.
 - [x] `training/README.md` presents independent detector and embedder workflows with prerequisites, exact commands, expected inputs/outputs, and where the workflows meet, reflecting the current scripts.
 - [x] `public/models/README.md` documents the repository's actual commands and input/output contracts instead of conflicting standalone export recipes.
-- [x] The docs explain the existing dummy ONNX app path, the `npm run seed -- --demo` catalogue path, and the optional Happywhale fixture download without conflating their purposes.
+- [x] The docs explain the existing dummy ONNX app path and the `npm run seed -- --demo` catalogue path without conflating their purposes.
 - [x] Commands distinguish working directories and state when existing commands write to `public/models/`, `datasets/`, or `orca.db`.
-- [x] The synthetic fixture is not described as a real-orca dataset or evidence of model quality; the Happywhale rights warning remains visible.
+- [x] Synthetic demo data is not described as a real-orca dataset or evidence of model quality.
 - [x] No application, training, export, or data-generation code changes are included in this plan.
 
 ## Expected files
@@ -32,22 +32,22 @@ Make the existing workflows easy to scan by user goal: run the app, train the de
 
 ## Privacy, data, and artifact effects
 
-This plan changes documentation only. Do not execute the commands while documenting them. The documented dummy ONNX and catalogue demo commands write generated models or synthetic embeddings when run; identify their output paths and effects. The Happywhale downloader retrieves real photos and remains subject to the no-license/no-redistribution warning in `docs/readiness-web-identificacion-orcas.md`.
+This plan changes documentation only. Do not execute the commands while documenting them. The documented dummy ONNX and catalogue demo commands write generated models or synthetic embeddings when run; identify their output paths and effects.
 
 ## Out of scope
 
 - Changing `export_onnx.py`, `make_dummy_models.py`, or any other application/training code or command-line behavior.
 - Adding a synthetic dataset generator or changing generated data formats.
 - Changing model architecture, training hyperparameters, or claiming model accuracy from synthetic data.
-- Downloading real datasets, training models, exporting models, generating fixtures, or seeding the local catalogue as part of this documentation work.
+- Downloading datasets, training models, exporting models, generating fixtures, or seeding the local catalogue as part of this documentation work.
 - Redesigning application behavior or the catalogue API.
 
 ## Validation
 
-- Compared documented commands and paths with `training/train_yolo.py`, `training/make_crops.py`, `training/train_embedder.py`, `training/export_onnx.py`, `training/make_dummy_models.py`, `server/seed.ts`, `server/server.ts`, and `scripts/download-happywhale-orca-smoke.mjs`; documented that the default detector run name does not match the crop script's fixed checkpoint path.
+- Compared documented commands and paths with `training/train_yolo.py`, `training/make_crops.py`, `training/train_embedder.py`, `training/export_onnx.py`, `training/make_dummy_models.py`, `server/seed.ts`, and `server/server.ts`; documented that the default detector run name does not match the crop script's fixed checkpoint path.
 - Checked model input/output descriptions and detector class order against `src/yolo.ts`, `src/embedder.ts`, `src/main.ts`, and `training/data.yaml`.
-- Reviewed privacy, generated-artifact writes, synthetic-data limitations, and the Happywhale rights warning against the project guidance.
-- No build, tests, training, model export, fixture download, or catalogue seed was run; the plan calls for documentation review only.
+- Reviewed privacy, generated-artifact writes, and synthetic-data limitations against the project guidance.
+- No build, tests, training, model export, or catalogue seed was run; the plan calls for documentation review only.
 
 ## Implementation record
 
