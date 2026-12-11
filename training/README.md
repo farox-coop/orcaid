@@ -1,179 +1,161 @@
 # Training the OrcaID models
 
-You train two models in Python, then export each to `.onnx` for the browser.
+This folder contains two independent training workflows. The detector finds
+visible orca parts in full photos. The embedder learns an identity vector from
+part crops grouped by individual. They meet when the detector crops are used
+to prepare the embedder's training data.
 
----
-
-## Step by step — from raw photos to working models
-
-### Step 1 — Install Python dependencies
+Run the commands in this guide from the `training/` directory unless a step
+says otherwise. Install Python dependencies there first:
 
 ```bash
-cd training
 pip install -r requirements.txt
 ```
 
----
+The web app expects both ONNX files in `public/models/`. See
+[`../public/models/README.md`](../public/models/README.md) for their runtime
+contracts and export command.
 
-### Step 2 — Label bounding boxes (for the detector)
+## Train the detector
 
-You need to draw boxes around orca parts in each photo. Use **Roboflow** — it's the easiest option and exports directly in YOLOv8 format.
+The YOLOv8 detector learns boxes for three visible parts. Create a YOLOv8
+dataset at the repository root with this layout:
 
-1. Create a free account at roboflow.com
-2. Create a new project → **Object Detection**
-3. Upload all your orca photos
-4. Draw boxes and assign one of these 3 classes to each (same order as
-   `data.yaml` and `CLASS_LABELS` in `src/main.ts`):
-   - `aleta-dorsal` (dorsal fin — the tall fin on the back)
-   - `mancha-de-silla` (saddle patch — grey area behind the dorsal fin)
-   - `mancha-ocular` (eye patch — white oval near the eye)
-5. **Preprocessing → resize: use "Fit (white edges) / letterbox", not
-   "Stretch to".** The app resizes with letterbox at inference
-   (`src/yolo.ts`), so training must match — see note below.
-6. Export → **YOLOv8 format** → download the zip
-
-> You don't need to label every part in every photo. Label what's clearly visible. ~200–300 boxes total is enough to start.
-
----
-
-### Step 3 — Arrange the labeled data
-
-Unzip Roboflow's export. It already has the right layout — just move it:
-
-```bash
-mv /path/to/roboflow-export ../datasets/orca
-```
-
-It should look like:
-```
+```text
 datasets/orca/
-  images/train/*.jpg
-  images/val/*.jpg
-  labels/train/*.txt
-  labels/val/*.txt
+  train/images/*.jpg
+  train/labels/*.txt
+  valid/images/*.jpg
+  valid/labels/*.txt
 ```
 
----
+The dataset descriptor is [`data.yaml`](data.yaml); its `path` is
+`../datasets/orca`. Every label row is a class ID and normalized box in the
+form `<class_id> <cx> <cy> <w> <h>`. Class IDs must keep this exact order to
+match `CLASS_LABELS` in [`../src/main.ts`](../src/main.ts):
 
-### Step 4 — Train the detector
+1. `aleta-dorsal`
+2. `mancha-de-silla`
+3. `mancha-ocular`
+
+Use a fit/letterbox resize that preserves the image aspect ratio; the browser
+uses letterboxing at inference in `src/yolo.ts`.
+
+Train from this directory:
 
 ```bash
 python train_yolo.py
 ```
 
-Takes ~30 min on a GPU, a few hours on CPU. When done, best weights are at:
-```
-training/runs/yolov8s-orca/weights/best.pt
-```
-
-#### Using a different dataset per training run
-
-`train_yolo.py` uses `training/data.yaml` by default, but you can pass any
-other dataset descriptor as an argument. Each dataset keeps its own `data.yaml`
-(YAML has no `include`/`import`, so there's no cross-file sharing — copy the
-`names:` block into each one).
+The script starts from the COCO-pretrained `yolov8s.pt` weights (downloaded by
+Ultralytics if they are not cached), trains for up to 100 epochs at 640px, and
+writes run artifacts under `training/runs/`. The run name is based on the
+descriptor's parent folder: the default `training/data.yaml` creates
+`training/runs/yolov8s-training/weights/best.pt`; a descriptor at
+`datasets/orca/data.yaml` creates `training/runs/yolov8s-orca/weights/best.pt`.
+Ultralytics adds a suffix if a run directory already exists. To use that
+dataset descriptor, pass its path and make sure its `path:` points to the
+dataset root:
 
 ```bash
 python train_yolo.py                        # default: training/data.yaml
 python train_yolo.py ../datasets/orca/data.yaml   # a specific dataset's yaml
 ```
 
-The run is named after the yaml's parent folder, so results don't clobber each
-other — e.g. `../datasets/orca/data.yaml` → `training/runs/yolov8s-orca/`.
+## Train the embedder
 
-> Ultralytics resolves a yaml's `path:` relative to its own location (or your
-> `datasets_dir` setting), not relative to `training/`. If you keep the yaml
-> inside the dataset folder, set `path: .` in it.
+The embedder needs full photos already grouped by individual under the
+repository root, with enough examples of each known whale to form useful
+identity groups:
 
----
-
-### Step 5 — Organize photos by individual (for the embedder)
-
-Create one folder per individual you can identify, and put their photos in it:
-
-```
+```text
 datasets/orca_photos/
-  T046/   photo1.jpg  photo2.jpg ...
-  J027/   photo1.jpg ...
-  K025/   ...
+  T046/*.jpg
+  J027/*.jpg
 ```
 
-The folder name becomes the whale ID shown in the app. You need **at least 3–5 photos per individual**, and **at least 5–10 different individuals** to train a useful embedder.
-
----
-
-### Step 6 — Auto-crop parts using the detector you just trained
+First train the detector above. `make_crops.py` uses the fixed checkpoint
+`training/runs/yolov8s-orca/weights/best.pt` and writes detected crops to
+`datasets/orca_ids/`, preserving the individual folders. The default detector
+descriptor creates a `yolov8s-training` run, so the crop script will not find
+that checkpoint automatically. Use a descriptor under `datasets/orca/` to
+create the expected `yolov8s-orca` run, or update the `WEIGHTS` path in
+`make_crops.py` to the checkpoint you trained:
 
 ```bash
 python make_crops.py
 ```
 
-This runs your YOLOv8 model over every photo in `datasets/orca_photos/` and saves the detected crops into `datasets/orca_ids/`, preserving the per-whale folder structure.
-
----
-
-### Step 7 — Train the embedder
+Then train the embedder on those crops. It uses ImageNet-pretrained
+EfficientNet-B0 weights (downloaded by `timm` if they are not cached), with an
+ArcFace training head:
 
 ```bash
 python train_embedder.py
 ```
 
-Takes ~20 min on GPU. Saves `training/efficientnet-b0-embed.pt` when done.
+The training script reads `../datasets/orca_ids/` and saves only the backbone
+weights to `training/efficientnet-b0-embed.pt`, replacing that checkpoint if
+it already exists. During inference it outputs a 1280-dimensional pooled
+feature vector. It drops incomplete batches at its batch size of 32, so the
+crop set needs at least 32 images. This workflow needs identity labels; the
+detector dataset in `datasets/orca/` has part boxes but no individual IDs.
+Training does not measure generalization; evaluate it with a separate,
+representative holdout set.
 
----
+## Export the models
 
-### Step 8 — Export both models to ONNX
+After training both models, run this from `training/`:
 
 ```bash
 python export_onnx.py
 ```
 
-Writes both files directly into `public/models/`:
-```
-public/models/yolov8s-orca.onnx
-public/models/efficientnet-b0-embed.onnx
-```
-
----
-
-### Step 9 — Run the app
+The exporter selects the newest `runs/**/best.pt` detector checkpoint by
+modification time. To choose a specific detector checkpoint, pass it as the
+first argument, for example:
 
 ```bash
-cd ..
-npm run dev
+python export_onnx.py runs/yolov8s-orca/weights/best.pt
 ```
 
-Upload a photo → detects real parts → generates real embeddings.
+The embedder checkpoint path is fixed at
+`training/efficientnet-b0-embed.pt`. Export writes or replaces
+`public/models/yolov8s-orca.onnx` and
+`public/models/efficientnet-b0-embed.onnx`. The detector's class names and
+order must match `data.yaml` and `CLASS_LABELS` in `src/main.ts`.
 
----
+## Local demos
 
-### Step 10 — Build your catalogue
+These workflows are separate from training and do not measure model quality.
 
-Start the catalogue API, then use the **Registrar** button in the app to enroll each known individual:
+### Try the browser pipeline with dummy models
+
+From `training/`, generate the fixed-output ONNX files:
 
 ```bash
+python make_dummy_models.py
+```
+
+This writes or replaces both ONNX files in `public/models/`. The models ignore
+the image content; they only exercise the upload, detection, crop, and
+embedding plumbing. The synthetic detector has four output classes while the
+app currently labels three, so one dummy box appears as `class 3`. These files
+are not trained models and say nothing about detection or identification
+quality. After generation, run `npm run dev` from the repository root.
+
+### Try the local catalogue with random vectors
+
+Run these commands from the repository root, using a separate terminal for
+the server:
+
+```bash
+npm run seed -- --demo
 npm run server
 ```
 
-From then on, new photos will return the closest known individual via **Identificar**.
-
----
-
-## Practical tips
-
-| Situation | What to do |
-|---|---|
-| Training is slow / crashes | Reduce `batch=16` to `batch=8` in `train_yolo.py` |
-| Only have CPU | Add `device="cpu"` to `model.train(...)` in `train_yolo.py` |
-| Very few photos per whale | Focus on dorsal fin only — it's the most distinctive part |
-| Want to use Google Colab (free GPU) | Upload the `training/` folder, run the scripts there, download the `.pt` files |
-| Detector finds wrong things | Lower `scoreThreshold` in `src/yolo.ts` (currently 0.25) |
-
----
-
-## Don't have data yet?
-
-The exact same problem is the Kaggle **"Happywhale — Whale and Dolphin
-Identification"** competition — its dataset and public notebooks are a great
-starting point for both the detector and the embedder. You can also bootstrap
-the detector from a generic "marine animal" dataset and fine-tune.
+The seed command inserts random normalized vectors for four sample IDs, three
+crops per ID, into `orca.db`. The server uses that same database by default.
+This changes the local catalogue; set `DB_PATH` to a separate file for an
+isolated demo. These vectors are synthetic and do not represent real orcas or
+model output.
