@@ -58,7 +58,8 @@ dataset descriptor, pass its path and make sure its `path:` points to the
 dataset root:
 
 ```bash
-python train_yolo.py ../datasets/orca/data.yaml
+python train_yolo.py                        # default: training/data.yaml
+python train_yolo.py ../datasets/orca/data.yaml   # a specific dataset's yaml
 ```
 
 ## Train the embedder
