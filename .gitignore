@@ -8,3 +8,5 @@ orca.db-shm
 datasets/*
 training/runs/*
 training/yolov8s.pt
+__pycache__/
+public/models/gallery-crops/
