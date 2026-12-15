@@ -1,4 +1,6 @@
 /** A detection produced by the YOLOv8 stage, in original-image pixel space. */
+import type { PartLabel } from "./modelManifest.ts";
+
 export interface Detection {
   /** Top-left x in original image pixels. */
   x: number;
@@ -16,6 +18,9 @@ export interface Detection {
 
 /** One detection enriched with its EfficientNet-B0 embedding. */
 export interface EmbeddedDetection extends Detection {
+  partLabel: PartLabel;
+  embedderRevision: string;
+  galleryRevision: string;
   /** L2-normalized identification embedding (length 1280 for EfficientNet-B0). */
   embedding: Float32Array;
   /** The cropped region, kept for display. */

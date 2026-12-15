@@ -1,157 +1,163 @@
-import { runPipeline } from "./pipeline.ts";
+import { identify, type WhaleMatch } from "./catalogue.ts";
 import { fileToImage } from "./imageUtils.ts";
-import { enroll, identify } from "./catalogue.ts";
+import type { PartLabel } from "./modelManifest.ts";
+import { runPipeline } from "./pipeline.ts";
 import type { EmbeddedDetection } from "./types.ts";
-
-// Ajusta esto para que coincida con las clases con las que se entrenó tu modelo
-// YOLOv8-small (mismo orden que en training/data.yaml).
-const CLASS_LABELS = ["aleta-dorsal", "mancha-de-silla", "mancha-ocular"];
 
 const fileInput = document.querySelector<HTMLInputElement>("#file")!;
 const runButton = document.querySelector<HTMLButtonElement>("#run")!;
-const statusEl = document.querySelector<HTMLSpanElement>("#status")!;
-const canvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
-const resultsEl = document.querySelector<HTMLDivElement>("#results")!;
-const thresholdInput = document.querySelector<HTMLInputElement>("#threshold")!;
-const thresholdValue = document.querySelector<HTMLSpanElement>("#thresholdValue")!;
+const status = document.querySelector<HTMLSpanElement>("#status")!;
+const imageCanvas = document.querySelector<HTMLCanvasElement>("#canvas")!;
+const results = document.querySelector<HTMLDivElement>("#results")!;
+
+const PART_NAMES: Record<PartLabel, string> = {
+  "aleta-dorsal": "dorsal fin",
+  "mancha-de-silla": "saddle patch",
+  "mancha-ocular": "eye patch",
+};
 
 let currentImage: HTMLImageElement | null = null;
 
-function setStatus(msg: string) {
-  statusEl.textContent = msg;
+function setStatus(message: string): void {
+  status.textContent = message;
 }
 
-/** Draw the uploaded image and overlay detection boxes onto the main canvas. */
-function renderImage(img: HTMLImageElement, dets: EmbeddedDetection[] = []) {
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(img, 0, 0);
+function drawImage(image: HTMLImageElement, detections: EmbeddedDetection[] = []): void {
+  imageCanvas.width = image.naturalWidth;
+  imageCanvas.height = image.naturalHeight;
+  const context = imageCanvas.getContext("2d")!;
+  context.drawImage(image, 0, 0);
+  context.lineWidth = Math.max(2, Math.round(image.naturalWidth / 400));
+  context.font = `${Math.max(14, Math.round(image.naturalWidth / 50))}px system-ui`;
+  context.textBaseline = "top";
 
-  const fontSize = Math.max(14, Math.round(img.naturalWidth / 50));
-  const pad = 4;
-  ctx.lineWidth = Math.max(2, Math.round(img.naturalWidth / 400));
-  ctx.font = `${fontSize}px system-ui`;
-  ctx.textBaseline = "top";
-  for (const d of dets) {
-    const label = CLASS_LABELS[d.classId] ?? `clase ${d.classId}`;
-    ctx.strokeStyle = "#2dd4bf";
-    ctx.strokeRect(d.x, d.y, d.w, d.h);
-
-    const text = `${label} ${(d.score * 100).toFixed(0)}%`;
-    const textW = ctx.measureText(text).width;
-    const tagH = fontSize + pad * 2;
-
-    // Flip label inside the box when it would go above the image edge.
-    const above = d.y >= tagH;
-    const tagY = above ? d.y - tagH : d.y;
-
-    // Dark background so the text is always legible.
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.fillRect(d.x, tagY, textW + pad * 2, tagH);
-
-    ctx.fillStyle = "#2dd4bf";
-    ctx.fillText(text, d.x + pad, tagY + pad);
+  for (const detection of detections) {
+    const label = `${PART_NAMES[detection.partLabel]} · ${(detection.score * 100).toFixed(0)}%`;
+    context.strokeStyle = "#2dd4bf";
+    context.strokeRect(detection.x, detection.y, detection.w, detection.h);
+    const textWidth = context.measureText(label).width;
+    const tagHeight = 24;
+    const tagY = detection.y >= tagHeight ? detection.y - tagHeight : detection.y;
+    context.fillStyle = "rgba(0, 0, 0, 0.7)";
+    context.fillRect(detection.x, tagY, textWidth + 12, tagHeight);
+    context.fillStyle = "#2dd4bf";
+    context.fillText(label, detection.x + 6, tagY + 4);
   }
 }
 
-/** Render one result card per embedded detection. */
-function renderResults(dets: EmbeddedDetection[]) {
-  resultsEl.replaceChildren();
-  if (dets.length === 0) {
-    resultsEl.textContent = "No se detectaron partes de orca.";
+function renderReferences(candidate: WhaleMatch): HTMLElement {
+  const references = document.createElement("div");
+  references.className = "references";
+  for (const reference of candidate.references) {
+    if (!reference.sha256) continue;
+    const image = document.createElement("img");
+    image.src = `/models/gallery-crops/${reference.sha256}.png`;
+    image.alt = `Reference crop for ${candidate.whaleId}`;
+    image.loading = "lazy";
+    image.onerror = () => image.remove();
+    references.append(image);
+  }
+  return references;
+}
+
+function renderResults(
+  detections: EmbeddedDetection[],
+  rankings: { matches: WhaleMatch[]; error: string | null }[],
+): void {
+  results.replaceChildren();
+  if (detections.length === 0) {
+    results.textContent = "The detector found no parts in this image.";
     return;
   }
-  for (const d of dets) {
-    const label = CLASS_LABELS[d.classId] ?? `class ${d.classId}`;
-    const preview = Array.from(d.embedding.slice(0, 8))
-      .map((x) => x.toFixed(3))
-      .join(", ");
 
-    const card = document.createElement("div");
+  detections.forEach((detection, index) => {
+    const card = document.createElement("article");
     card.className = "card";
-    d.cropCanvas.classList.add("crop");
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.innerHTML = `
-      <div class="label">${label} · ${(d.score * 100).toFixed(0)}%</div>
-      <div class="vec">dim=${d.embedding.length} · [${preview}, …]</div>
-    `;
+    detection.cropCanvas.classList.add("crop");
 
-    // Catalogue controls: enroll this crop under a whale id, or identify it.
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    const idInput = document.createElement("input");
-    idInput.placeholder = "id de orca (p. ej. T046)";
-    const enrollBtn = document.createElement("button");
-    enrollBtn.textContent = "Registrar";
-    const idBtn = document.createElement("button");
-    idBtn.textContent = "Identificar";
-    const out = document.createElement("div");
-    out.className = "match";
+    const details = document.createElement("div");
+    details.className = "meta";
+    const title = document.createElement("h3");
+    title.textContent = `${PART_NAMES[detection.partLabel]} · detector ${(detection.score * 100).toFixed(0)}%`;
+    details.append(title);
 
-    enrollBtn.addEventListener("click", async () => {
-      if (!idInput.value.trim()) return void (out.textContent = "Introduce primero un id de orca.");
-      try {
-        const s = await enroll(idInput.value.trim(), label, d.embedding);
-        out.textContent = `Registrada. Catálogo: ${s.vectors} recortes / ${s.individuals} orcas.`;
-      } catch (e) {
-        out.textContent = `Error: ${(e as Error).message}`;
+    const ranking = rankings[index];
+    if (ranking.error) {
+      const message = document.createElement("p");
+      message.className = "match error";
+      message.textContent = `Could not calculate the ranking: ${ranking.error}`;
+      details.append(message);
+    } else if (ranking.matches.length === 0) {
+      const message = document.createElement("p");
+      message.className = "match";
+      message.textContent = "There are no candidates for this part in the gallery.";
+      details.append(message);
+    } else {
+      const heading = document.createElement("p");
+      heading.className = "match";
+      heading.textContent = "Top five same-part candidates · raw cosine, not probability";
+      details.append(heading);
+
+      const list = document.createElement("ol");
+      list.className = "candidate-list";
+      for (const candidate of ranking.matches) {
+        const row = document.createElement("li");
+        const label = document.createElement("strong");
+        label.textContent = `${candidate.whaleId} · ${candidate.rawCosineSimilarity.toFixed(3)}`;
+        row.append(label, renderReferences(candidate));
+        list.append(row);
       }
-    });
-    idBtn.addEventListener("click", async () => {
-      try {
-        const matches = await identify(d.embedding);
-        out.textContent = matches.length
-          ? matches
-              .slice(0, 3)
-              .map((m) => `${m.whaleId} ${(m.bestSimilarity * 100).toFixed(1)}% (${m.votes})`)
-              .join("  ·  ")
-          : "Sin coincidencias — ¿catálogo vacío?";
-      } catch (e) {
-        out.textContent = `Error: ${(e as Error).message}`;
-      }
-    });
+      details.append(list);
+    }
 
-    actions.append(idInput, enrollBtn, idBtn);
-    meta.append(actions, out);
-    card.append(d.cropCanvas, meta);
-    resultsEl.append(card);
-  }
+    card.append(detection.cropCanvas, details);
+    results.append(card);
+  });
 }
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
-  currentImage = await fileToImage(file);
-  renderImage(currentImage);
-  resultsEl.replaceChildren();
-  runButton.disabled = false;
-  setStatus("Imagen cargada. Haz clic en «Ejecutar pipeline».");
+  try {
+    currentImage = await fileToImage(file);
+    drawImage(currentImage);
+    results.replaceChildren();
+    runButton.disabled = false;
+    setStatus("Image ready. Run the part-based ranking.");
+  } catch (error) {
+    currentImage = null;
+    runButton.disabled = true;
+    setStatus(`Could not open the image: ${(error as Error).message}`);
+  }
 });
 
-async function runPipelineNow() {
+runButton.addEventListener("click", async () => {
   if (!currentImage) return;
   runButton.disabled = true;
   try {
-    const scoreThreshold = Number(thresholdInput.value) / 100;
-    const dets = await runPipeline(currentImage, setStatus, scoreThreshold);
-    renderImage(currentImage, dets);
-    renderResults(dets);
-  } catch (err) {
-    console.error(err);
-    setStatus(`Error: ${(err as Error).message}`);
+    const detections = await runPipeline(currentImage, setStatus);
+    drawImage(currentImage, detections);
+    setStatus("Querying the local gallery by part…");
+    const rankings = await Promise.all(
+      detections.map(async (detection) => {
+        try {
+          const matches = await identify(detection.embedding, {
+            part: detection.partLabel,
+            embedderRevision: detection.embedderRevision,
+            galleryRevision: detection.galleryRevision,
+          });
+          return { matches, error: null };
+        } catch (error) {
+          return { matches: [], error: (error as Error).message };
+        }
+      }),
+    );
+    renderResults(detections, rankings);
+    setStatus(`Done: ${detections.length} part(s), up to five same-part candidates each.`);
+  } catch (error) {
+    console.error(error);
+    setStatus(`Error: ${(error as Error).message}`);
   } finally {
-    runButton.disabled = false;
+    runButton.disabled = !currentImage;
   }
-}
-
-runButton.addEventListener("click", runPipelineNow);
-
-// Live-update the label as the slider moves; re-run only on release.
-thresholdInput.addEventListener("input", () => {
-  thresholdValue.textContent = `${thresholdInput.value}%`;
-});
-thresholdInput.addEventListener("change", () => {
-  if (currentImage) runPipelineNow();
 });

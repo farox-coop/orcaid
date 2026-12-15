@@ -3,13 +3,11 @@
   --panel: #151c24;
   --line: #243140;
   --text: #e6edf3;
-  --muted: #8b98a5;
+  --muted: #9aa8b5;
   --accent: #2dd4bf;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -19,21 +17,14 @@ body {
 }
 
 main {
-  max-width: 900px;
+  max-width: 1100px;
   margin: 0 auto;
-  padding: 2rem 1.5rem 4rem;
+  padding: 2rem 1.25rem 4rem;
 }
 
-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.9rem;
-}
-
-.sub {
-  color: var(--muted);
-  margin: 0 0 1.5rem;
-  line-height: 1.5;
-}
+header h1 { margin: 0 0 0.25rem; font-size: 1.9rem; }
+.sub { color: var(--muted); margin: 0 0 0.5rem; line-height: 1.5; }
+.notice { color: var(--accent); margin: 0 0 1.5rem; font-size: 0.9rem; }
 
 .controls {
   display: flex;
@@ -54,53 +45,20 @@ header h1 {
   cursor: pointer;
 }
 
-.upload input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
+.upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
 button {
-  padding: 0.55rem 1.1rem;
-  border: none;
+  padding: 0.6rem 1.1rem;
+  border: 0;
   border-radius: 8px;
   background: var(--accent);
   color: #04211d;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
 }
 
-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.threshold {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.threshold input[type="range"] {
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.threshold #thresholdValue {
-  color: var(--accent);
-  font-weight: 600;
-  min-width: 2.5em;
-  display: inline-block;
-}
-
-.status {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.status { color: var(--muted); font-size: 0.9rem; }
 
 .stage {
   background: var(--panel);
@@ -110,23 +68,9 @@ button:disabled {
   margin-bottom: 1.25rem;
 }
 
-.stage h2 {
-  margin: 0 0 1rem;
-  font-size: 1rem;
-  color: var(--muted);
-  font-weight: 600;
-}
-
-canvas {
-  max-width: 100%;
-  border-radius: 8px;
-  display: block;
-}
-
-.results {
-  display: grid;
-  gap: 1rem;
-}
+.stage h2 { margin: 0 0 1rem; font-size: 1rem; color: var(--muted); }
+canvas { display: block; max-width: 100%; border-radius: 8px; }
+.results { display: grid; gap: 1rem; }
 
 .card {
   display: flex;
@@ -138,54 +82,38 @@ canvas {
   padding: 0.85rem;
 }
 
-.card canvas {
-  width: 96px;
-  height: 96px;
-  object-fit: cover;
+.card > .crop {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  background: #080c10;
+  border-radius: 8px;
   flex: 0 0 auto;
 }
 
-.card .meta {
-  min-width: 0;
-}
+.meta { min-width: 0; flex: 1; }
+.meta h3 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+.match { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.82rem; }
+.match.error { color: #fda4af; }
 
-.card .label {
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
+.candidate-list { display: grid; gap: 0.7rem; margin: 0; padding-left: 1.5rem; }
+.candidate-list li { padding-left: 0.15rem; }
+.candidate-list strong { font-size: 0.9rem; }
 
-.card .vec {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 0.75rem;
-  color: var(--muted);
-  word-break: break-all;
-  line-height: 1.4;
-}
-
-.card .actions {
-  display: flex;
-  gap: 0.4rem;
-  margin-top: 0.6rem;
-  flex-wrap: wrap;
-}
-
-.card .actions input {
-  flex: 1 1 140px;
-  min-width: 0;
-  padding: 0.35rem 0.5rem;
+.references { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.references img {
+  width: 68px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--text);
 }
 
-.card .actions button {
-  padding: 0.35rem 0.7rem;
-  font-size: 0.85rem;
-}
-
-.card .match {
-  margin-top: 0.5rem;
-  font-size: 0.8rem;
-  color: var(--accent);
+@media (max-width: 600px) {
+  main { padding: 1.25rem 0.75rem 3rem; }
+  .stage { padding: 0.9rem; }
+  .card { gap: 0.7rem; padding: 0.7rem; }
+  .card > .crop { width: 76px; height: 76px; }
+  .references img { width: 56px; height: 42px; }
 }

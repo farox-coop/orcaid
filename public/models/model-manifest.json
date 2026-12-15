@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "pilot",
+  "detector": {
+    "model": {
+      "url": "/models/yolov8s-orca.onnx",
+      "revision": "orcaid-yolov8s-training-2-best-v1",
+      "sha256": "0c06f0f7264b206deb47d0fe3ed284c63c572c9170c122778efbe797d64d9b30"
+    },
+    "classLabels": [
+      "aleta-dorsal",
+      "mancha-de-silla",
+      "mancha-ocular"
+    ],
+    "inputSize": 640,
+    "nmsIouThreshold": 0.45,
+    "scoreThresholdByPart": {
+      "aleta-dorsal": 0.25,
+      "mancha-de-silla": 0.25,
+      "mancha-ocular": 0.25
+    }
+  },
+  "embedder": {
+    "kind": "shared",
+    "model": {
+      "url": "/models/efficientnet-b0-embed-poc-letterbox-20261215.onnx",
+      "revision": "orcaid-identity-shared-poc-v1",
+      "sha256": "85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46"
+    },
+    "outputDimension": 1280,
+    "preprocessingRevision": "letterbox-meanpad-v1"
+  },
+  "galleryRevision": "orcaid-identity-gallery-poc-v1",
+  "galleryManifest": {
+    "revision": "orcaid-identity-gallery-poc-v1",
+    "url": "/models/orcaid-identity-gallery-poc-v1.json",
+    "sha256": "539d8b81efa3c1d8755e0233bdaec25267acedd7318cc907c31905c99829b107",
+    "preprocessingRevision": "letterbox-meanpad-v1",
+    "embedderRevisionByPart": {
+      "aleta-dorsal": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1",
+      "mancha-de-silla": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1",
+      "mancha-ocular": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1"
+    }
+  }
+}

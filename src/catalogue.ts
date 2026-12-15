@@ -1,35 +1,31 @@
-// Client for the sqlite-vec catalogue API (server/server.ts).
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8787";
+import type { PartLabel } from "./modelManifest.ts";
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8787";
 
 export interface WhaleMatch {
   whaleId: string;
-  bestSimilarity: number;
-  meanSimilarity: number;
-  votes: number;
+  rawCosineSimilarity: number;
+  referenceCount: number;
+  references: { label: string; sha256: string | null }[];
 }
 
-/** Store a crop's embedding under a known individual. */
-export async function enroll(
-  whaleId: string,
-  part: string,
+export interface CatalogueRevision {
+  part: PartLabel;
+  embedderRevision: string;
+  galleryRevision: string;
+}
+
+export async function identify(
   embedding: Float32Array,
-): Promise<{ id: number; vectors: number; individuals: number }> {
-  const res = await fetch(`${API_BASE}/enroll`, {
+  revision: CatalogueRevision,
+): Promise<WhaleMatch[]> {
+  const response = await fetch(`${API_BASE}/identify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ whaleId, part, embedding: Array.from(embedding) }),
+    body: JSON.stringify({ ...revision, embedding: Array.from(embedding) }),
   });
-  if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
-  return res.json();
-}
-
-/** Ask the catalogue which known individuals best match this embedding. */
-export async function identify(embedding: Float32Array, k = 20): Promise<WhaleMatch[]> {
-  const res = await fetch(`${API_BASE}/identify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ embedding: Array.from(embedding), k }),
-  });
-  if (!res.ok) throw new Error((await res.json()).error ?? res.statusText);
-  return (await res.json()).matches;
+  const body = (await response.json()) as { error?: string; matches?: WhaleMatch[] };
+  if (!response.ok) throw new Error(body.error ?? response.statusText);
+  if (!Array.isArray(body.matches)) throw new Error("The catalogue returned an invalid response.");
+  return body.matches;
 }

@@ -1,127 +1,115 @@
 import Database from "better-sqlite3";
+import { basename } from "node:path";
 import * as sqliteVec from "sqlite-vec";
+import type { PartLabel } from "../src/modelManifest.ts";
 
-export const EMBED_DIM = 1280; // EfficientNet-B0 pooled feature size
+const EMBED_DIM = 1280;
 
-export interface CatalogueEntry {
-  whaleId: string;
-  part: string;
-  embedding: number[] | Float32Array;
-  source?: string;
+export interface GalleryQuery {
+  part: PartLabel;
+  embedderRevision: string;
+  galleryRevision: string;
 }
 
 export interface WhaleMatch {
   whaleId: string;
-  /** Best cosine similarity (1 = identical) among this whale's crops in the top-k. */
-  bestSimilarity: number;
-  /** Mean similarity across this whale's crops in the top-k. */
-  meanSimilarity: number;
-  /** How many of the top-k neighbours belong to this whale. */
-  votes: number;
+  rawCosineSimilarity: number;
+  referenceCount: number;
+  references: { label: string; sha256: string | null }[];
 }
 
-/** Pack a vector into the little-endian float32 BLOB that sqlite-vec expects. */
-function toBlob(embedding: number[] | Float32Array): Buffer {
-  const f32 = embedding instanceof Float32Array ? embedding : Float32Array.from(embedding);
-  if (f32.length !== EMBED_DIM) {
-    throw new Error(`Expected ${EMBED_DIM}-d embedding, got ${f32.length}`);
+function normalize(values: number[]): number[] {
+  const norm = Math.sqrt(values.reduce((sum, value) => sum + value * value, 0));
+  if (!Number.isFinite(norm) || norm === 0) throw new Error("Embedding must have non-zero norm.");
+  return values.map((value) => value / norm);
+}
+
+function unpackVector(value: Buffer): number[] {
+  if (value.byteLength !== EMBED_DIM * Float32Array.BYTES_PER_ELEMENT) {
+    throw new Error("Gallery vector does not match the 1280-d model.");
   }
-  return Buffer.from(f32.buffer, f32.byteOffset, f32.byteLength);
+  const bytes = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
+  return Array.from(new Float32Array(bytes));
 }
 
 export class OrcaCatalogue {
-  private db: Database.Database;
+  private readonly db: Database.Database;
 
-  constructor(path = "orca.db") {
-    this.db = new Database(path);
+  constructor(path: string) {
+    this.db = new Database(path, { readonly: true, fileMustExist: true });
     sqliteVec.load(this.db);
-    this.db.pragma("journal_mode = WAL");
-
-    // vec0 virtual table holds the vectors; distance_metric=cosine so the
-    // reported `distance` is cosine distance (similarity = 1 - distance).
-    this.db.exec(`
-      CREATE VIRTUAL TABLE IF NOT EXISTS orca_vec USING vec0(
-        embedding float[${EMBED_DIM}] distance_metric=cosine
-      );
-      CREATE TABLE IF NOT EXISTS orca_meta(
-        id       INTEGER PRIMARY KEY,
-        whale_id TEXT NOT NULL,
-        part     TEXT,
-        source   TEXT
-      );
-      CREATE INDEX IF NOT EXISTS idx_meta_whale ON orca_meta(whale_id);
-    `);
   }
 
-  /** Add one known crop to the catalogue. Returns its rowid. */
-  enroll(entry: CatalogueEntry): number {
-    const insertMeta = this.db.prepare(
-      "INSERT INTO orca_meta(whale_id, part, source) VALUES (?, ?, ?)",
-    );
-    const insertVec = this.db.prepare(
-      "INSERT INTO orca_vec(rowid, embedding) VALUES (?, ?)",
-    );
-    const tx = this.db.transaction((e: CatalogueEntry) => {
-      const { lastInsertRowid } = insertMeta.run(e.whaleId, e.part, e.source ?? null);
-      const rowid = Number(lastInsertRowid);
-      insertVec.run(BigInt(rowid), toBlob(e.embedding));
-      return rowid;
-    });
-    return tx(entry);
+  compatibleStats(
+    embedderRevisionByPart: Record<PartLabel, string>,
+    galleryRevision: string,
+  ): Record<PartLabel, { vectors: number; individuals: number }> {
+    const stats = {} as Record<PartLabel, { vectors: number; individuals: number }>;
+    for (const [part, embedderRevision] of Object.entries(embedderRevisionByPart) as [PartLabel, string][]) {
+      stats[part] = this.db
+        .prepare(
+          `SELECT COUNT(*) AS vectors, COUNT(DISTINCT whale_id) AS individuals
+           FROM orca_meta
+           WHERE part = ? AND model_revision = ? AND gallery_revision = ?`,
+        )
+        .get(part, embedderRevision, galleryRevision) as { vectors: number; individuals: number };
+    }
+    return stats;
   }
 
-  /** Bulk enroll, all in one transaction. */
-  enrollMany(entries: CatalogueEntry[]): number {
-    const tx = this.db.transaction((rows: CatalogueEntry[]) => {
-      for (const r of rows) this.enroll(r);
-      return rows.length;
-    });
-    return tx(entries);
-  }
-
-  /**
-   * Find the individuals whose known crops are most similar to `embedding`.
-   * Pulls the k nearest crops, then aggregates them per whale.
-   */
-  identify(embedding: number[] | Float32Array, k = 20): WhaleMatch[] {
-    // The `k = ?` KNN constraint must sit directly on the vec0 table, so do the
-    // search in a CTE and join the metadata afterwards.
+  identify(embedding: number[], query: GalleryQuery): WhaleMatch[] {
+    if (embedding.length !== EMBED_DIM || embedding.some((value) => !Number.isFinite(value))) {
+      throw new Error(`Embedding must contain ${EMBED_DIM} finite values.`);
+    }
+    const queryVector = normalize(embedding);
     const rows = this.db
       .prepare(
-        `WITH knn AS (
-           SELECT rowid AS id, distance
-           FROM orca_vec
-           WHERE embedding MATCH ? AND k = ?
-         )
-         SELECT knn.id AS id, knn.distance AS distance, m.whale_id AS whaleId
-         FROM knn JOIN orca_meta m ON m.id = knn.id
-         ORDER BY knn.distance`,
+        `SELECT m.whale_id AS whaleId, m.source AS source, v.embedding AS embedding
+         FROM orca_meta m
+         JOIN orca_catalogue_vectors v ON v.id = m.id
+         WHERE m.part = ? AND m.model_revision = ? AND m.gallery_revision = ?
+         ORDER BY m.whale_id, m.id`,
       )
-      .all(toBlob(embedding), k) as { id: number; distance: number; whaleId: string }[];
+      .all(query.part, query.embedderRevision, query.galleryRevision) as {
+      whaleId: string;
+      source: string | null;
+      embedding: Buffer;
+    }[];
 
-    const byWhale = new Map<string, number[]>();
-    for (const r of rows) {
-      const sim = 1 - r.distance; // cosine similarity
-      const arr = byWhale.get(r.whaleId) ?? [];
-      arr.push(sim);
-      byWhale.set(r.whaleId, arr);
+    const byIdentity = new Map<string, { vectors: number[][]; references: WhaleMatch["references"] }>();
+    for (const row of rows) {
+      const identity = byIdentity.get(row.whaleId) ?? { vectors: [], references: [] };
+      identity.vectors.push(normalize(unpackVector(row.embedding)));
+      if (row.source) {
+        const [label, digest] = basename(row.source.replace(/\\/g, "/")).split("|");
+        if (label) {
+          identity.references.push({
+            label,
+            sha256: digest && /^[a-f0-9]{64}$/.test(digest) ? digest : null,
+          });
+        }
+      }
+      byIdentity.set(row.whaleId, identity);
     }
 
-    return [...byWhale.entries()]
-      .map(([whaleId, sims]) => ({
-        whaleId,
-        bestSimilarity: Math.max(...sims),
-        meanSimilarity: sims.reduce((a, b) => a + b, 0) / sims.length,
-        votes: sims.length,
-      }))
-      .sort((a, b) => b.bestSimilarity - a.bestSimilarity);
+    return [...byIdentity.entries()]
+      .map(([whaleId, identity]) => {
+        const mean = Array.from({ length: EMBED_DIM }, (_, index) =>
+          identity.vectors.reduce((sum, vector) => sum + vector[index], 0) / identity.vectors.length,
+        );
+        const prototype = normalize(mean);
+        return {
+          whaleId,
+          rawCosineSimilarity: prototype.reduce((sum, value, index) => sum + value * queryVector[index], 0),
+          referenceCount: identity.vectors.length,
+          references: identity.references.slice(0, 3),
+        };
+      })
+      .sort((a, b) => b.rawCosineSimilarity - a.rawCosineSimilarity || a.whaleId.localeCompare(b.whaleId))
+      .slice(0, 5);
   }
 
-  stats(): { vectors: number; individuals: number } {
-    const vectors = (this.db.prepare("SELECT COUNT(*) n FROM orca_meta").get() as { n: number }).n;
-    const individuals = (
-      this.db.prepare("SELECT COUNT(DISTINCT whale_id) n FROM orca_meta").get() as { n: number }
-    ).n;
-    return { vectors, individuals };
+  close(): void {
+    this.db.close();
   }
 }

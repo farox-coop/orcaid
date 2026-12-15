@@ -2,6 +2,7 @@ import { detectOrcaParts } from "./yolo.ts";
 import { embedCrop } from "./embedder.ts";
 import { cropRegion } from "./imageUtils.ts";
 import type { EmbeddedDetection } from "./types.ts";
+import { loadRuntimeManifest, type PartLabel } from "./modelManifest.ts";
 
 /**
  * The full OrcaID pipeline:
@@ -13,20 +14,29 @@ import type { EmbeddedDetection } from "./types.ts";
 export async function runPipeline(
   img: HTMLImageElement,
   onProgress?: (msg: string) => void,
-  scoreThreshold?: number,
 ): Promise<EmbeddedDetection[]> {
-  onProgress?.("Detectando partes de la orca (YOLOv8)…");
-  const detections = await detectOrcaParts(img, { scoreThreshold });
+  const manifest = await loadRuntimeManifest();
+  onProgress?.("Detecting orca parts (YOLOv8)…");
+  const detections = await detectOrcaParts(img);
 
   const results: EmbeddedDetection[] = [];
   for (let i = 0; i < detections.length; i++) {
     const d = detections[i];
-    onProgress?.(`Generando embedding del recorte ${i + 1}/${detections.length} (EfficientNet-B0)…`);
+    const partLabel = manifest.detector.classLabels[d.classId] as PartLabel | undefined;
+    if (!partLabel) continue;
+    onProgress?.(`Embedding crop ${i + 1}/${detections.length} (EfficientNet-B0)…`);
     const cropCanvas = cropRegion(img, d.x, d.y, d.w, d.h);
-    const embedding = await embedCrop(cropCanvas);
-    results.push({ ...d, embedding, cropCanvas });
+    const embedded = await embedCrop(cropCanvas, partLabel);
+    results.push({
+      ...d,
+      partLabel,
+      embedderRevision: embedded.modelRevision,
+      galleryRevision: manifest.galleryRevision,
+      embedding: embedded.embedding,
+      cropCanvas,
+    });
   }
 
-  onProgress?.(`Listo — ${results.length} región(es) procesada(s).`);
+  onProgress?.(`Done — processed ${results.length} region(s).`);
   return results;
 }

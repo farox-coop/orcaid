@@ -56,18 +56,47 @@ export function cropRegion(
   return drawToCanvas(img, cw, ch, cx, cy, cw, ch);
 }
 
+const IDENTITY_PADDING_RGB: [number, number, number] = [124, 116, 104];
+
+/** Resize an identity crop without changing its aspect ratio. */
+export function drawIdentityInputCanvas(
+  source: HTMLCanvasElement,
+  size: number,
+): HTMLCanvasElement {
+  const scale = Math.min(size / source.width, size / source.height);
+  const width = Math.max(1, Math.round(source.width * scale));
+  const height = Math.max(1, Math.round(source.height * scale));
+  const x = Math.floor((size - width) / 2);
+  const y = Math.floor((size - height) / 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle =
+    "rgb(" +
+    IDENTITY_PADDING_RGB[0] +
+    "," +
+    IDENTITY_PADDING_RGB[1] +
+    "," +
+    IDENTITY_PADDING_RGB[2] +
+    ")";
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(source, 0, 0, source.width, source.height, x, y, width, height);
+  return canvas;
+}
+
 /**
  * Convert a canvas to a planar Float32 CHW tensor, resizing to `size` and
  * applying per-channel mean/std normalization (ImageNet stats by default).
  * Returns data laid out as [R...][G...][B...].
  */
 export function canvasToCHW(
-  source: CanvasImageSource,
+  source: HTMLCanvasElement,
   size: number,
   mean: [number, number, number] = [0.485, 0.456, 0.406],
   std: [number, number, number] = [0.229, 0.224, 0.225],
 ): Float32Array {
-  const resized = drawToCanvas(source, size, size);
+  const resized = drawIdentityInputCanvas(source, size);
   const { data } = resized.getContext("2d")!.getImageData(0, 0, size, size);
   const plane = size * size;
   const out = new Float32Array(3 * plane);

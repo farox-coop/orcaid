@@ -10,7 +10,7 @@ path: ../datasets/orca
 train: train/images
 val: valid/images
 
-# DEBE coincidir con CLASS_LABELS en src/main.ts (mismo orden).
+# Keep this class order in sync with PART_LABELS in src/modelManifest.ts.
 names:
   0: aleta-dorsal
   1: mancha-de-silla

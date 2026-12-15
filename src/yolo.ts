@@ -1,8 +1,7 @@
 import { loadModel, ort } from "./onnx.ts";
 import type { Detection } from "./types.ts";
+import { loadRuntimeManifest, type PartLabel } from "./modelManifest.ts";
 
-const MODEL_URL = "/models/yolov8s-orca.onnx";
-const INPUT_SIZE = 640;
 
 /**
  * Letterbox-resize an image to a square `size`, preserving aspect ratio and
@@ -52,28 +51,43 @@ function nms(dets: Detection[], iouThreshold: number): Detection[] {
   const sorted = [...dets].sort((a, b) => b.score - a.score);
   const kept: Detection[] = [];
   for (const d of sorted) {
-    if (kept.every((k) => iou(d, k) < iouThreshold)) kept.push(d);
+    if (
+      kept.every(
+        (k) => k.classId !== d.classId || iou(d, k) < iouThreshold,
+      )
+    ) {
+      kept.push(d);
+    }
   }
   return kept;
 }
 
 /**
- * Step 2 of the pipeline: run YOLOv8-small and return orca-part bounding boxes
+ * Step 2 of the pipeline: run the selected YOLO model and return orca-part boxes
  * in the original image's pixel coordinates.
  */
 export async function detectOrcaParts(
   img: HTMLImageElement,
-  { scoreThreshold = 0.8, iouThreshold = 0.45 } = {},
+  { scoreThreshold }: { scoreThreshold?: number } = {},
 ): Promise<Detection[]> {
-  const session = await loadModel(MODEL_URL);
-  const { tensor, scale, padX, padY } = letterbox(img, INPUT_SIZE);
+  const manifest = await loadRuntimeManifest();
+  const detector = manifest.detector;
+  const inputSize = detector.inputSize;
+  const session = await loadModel(detector.model);
+  const { tensor, scale, padX, padY } = letterbox(img, inputSize);
 
-  const input = new ort.Tensor("float32", tensor, [1, 3, INPUT_SIZE, INPUT_SIZE]);
+  const input = new ort.Tensor("float32", tensor, [1, 3, inputSize, inputSize]);
   const feeds = { [session.inputNames[0]]: input };
   const output = (await session.run(feeds))[session.outputNames[0]];
 
   // YOLOv8 detect head output: [1, 4 + numClasses, numAnchors].
+  if (output.dims.length !== 3 || output.dims[0] !== 1) {
+    throw new Error("Detector output must have shape [1, channels, anchors].");
+  }
   const [, channels, anchors] = output.dims as [number, number, number];
+  if (channels !== 4 + detector.classLabels.length || anchors < 1) {
+    throw new Error("Detector output does not match the selected class manifest.");
+  }
   const data = output.data as Float32Array;
   const numClasses = channels - 4;
 
@@ -89,7 +103,9 @@ export async function detectOrcaParts(
         bestClass = c;
       }
     }
-    if (bestScore < scoreThreshold) continue;
+    const partLabel = detector.classLabels[bestClass] as PartLabel;
+    const partThreshold = scoreThreshold ?? detector.scoreThresholdByPart[partLabel];
+    if (bestScore < partThreshold) continue;
 
     const cx = data[a];
     const cy = data[anchors + a];
@@ -120,5 +136,5 @@ export async function detectOrcaParts(
     });
   }
 
-  return nms(candidates, iouThreshold);
+  return nms(candidates, detector.nmsIouThreshold);
 }

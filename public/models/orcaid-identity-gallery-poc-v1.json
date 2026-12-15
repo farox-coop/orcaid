@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "revision": "orcaid-identity-gallery-poc-v1",
+  "preprocessingRevision": "letterbox-meanpad-v1",
+  "embedderRevisionByPart": {
+    "aleta-dorsal": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1",
+    "mancha-de-silla": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1",
+    "mancha-ocular": "orcaid-identity-shared-poc-v1:85b8c3d6ca02389a3cd5bfc137aaa9e91c10e638163125d6feceff360b06aa46@letterbox-meanpad-v1"
+  },
+  "identityCountByPart": {
+    "aleta-dorsal": 11,
+    "mancha-de-silla": 10,
+    "mancha-ocular": 9
+  },
+  "vectorCountByPart": {
+    "aleta-dorsal": 11,
+    "mancha-de-silla": 10,
+    "mancha-ocular": 9
+  },
+  "sourceManifestSha256": "942ea97752505dab4efea37e696c86229755bc8d3c356e6c81780af85799c2df",
+  "vectorsSha256": "52c3d37b7d8c5c517759ec706c282a9edfea8785c1bc9bebf24654d15e96d0a9"
+}
